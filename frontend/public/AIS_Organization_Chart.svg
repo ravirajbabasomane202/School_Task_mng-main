@@ -1,8 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2296 1500" role="img" aria-label="Adhira International School hierarchy: President / Chairman, Principal Director, and eight departments">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2296 1410" role="img" aria-label="Adhira International School hierarchy: President / Chairman, Principal Director, and eight departments">
 <defs><filter id="sh" x="-5%" y="-5%" width="110%" height="120%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#12295A" flood-opacity="0.18"/></filter></defs>
 <style>text{font-family:"DejaVu Sans","Segoe UI",Verdana,Arial,sans-serif;font-weight:700;text-anchor:middle}</style>
-<rect width="2296" height="1500" fill="#fff"/>
-<rect width="2296" height="12" fill="#12295A"/><rect y="12" width="2296" height="6" fill="#C9A227"/>
 <text x="1148" y="92" font-size="58" fill="#12295A" style="font-weight:800">ADHIRA INTERNATIONAL SCHOOL HIERARCHY</text>
 <text x="1148" y="130" font-size="26" fill="#5B6E8C" style="font-weight:400">Reporting structure under the President / Chairman and Principal Director</text>
 <g stroke="#5B79B0" stroke-width="4" fill="none">
@@ -179,6 +177,4 @@
 <text x="2130.5" y="989.8" font-size="24" fill="#12295A">Networking</text>
 <rect x="2021" y="1034.4" width="219" height="76" rx="10" fill="#E3ECFA" stroke="#8FA6D6" stroke-width="2.5" filter="url(#sh)"/>
 <text x="2130.5" y="1081.4" font-size="27" fill="#12295A">Hardware</text>
-<rect y="1448" width="2296" height="3" fill="#C9A227"/>
-<text x="57" y="1488" font-size="24" fill="#5B6E8C" style="font-weight:400;text-anchor:start">AIS - Confidential document for school use only</text>
 </svg>
