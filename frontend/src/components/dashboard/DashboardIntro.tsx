@@ -28,10 +28,10 @@ function DashboardIntro() {
       )}
 
       <div className="mt-5 border-l-4 border-[#C9A227] pl-4">
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#0C2A5B] sm:text-3xl">
+        <h1 className="text-base font-extrabold tracking-tight text-[#0C2A5B] sm:text-lg">
           Welcome Back{name ? `, ${name}` : ''}!
         </h1>
-        <p className="mt-1 max-w-3xl text-sm leading-6 text-[#5B6E8C] sm:text-base">
+        <p className="mt-1 max-w-3xl text-xs leading-5 text-[#5B6E8C] sm:text-sm">
           Here&apos;s your dashboard overview. Stay informed about your responsibilities, tasks, and school activities.
         </p>
       </div>

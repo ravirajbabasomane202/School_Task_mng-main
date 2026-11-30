@@ -14,7 +14,7 @@ function MyKeyResponsibilities() {
 
   return (
     <section aria-label="Key Responsibilities" className="mt-4" data-testid="my-key-responsibilities">
-      <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8A99B0]">Key Responsibilities</h2>
+      <h2 className="text-lg font-extrabold text-black sm:text-xl">Key Responsibilities</h2>
       {isLoading ? (
         <p className="mt-2 text-sm text-[#8A99B0]">Loading your key responsibilities…</p>
       ) : isError ? (
