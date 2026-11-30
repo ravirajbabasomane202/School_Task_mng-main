@@ -12,7 +12,7 @@ import type { Task, TaskStatus } from '../../types/task.types';
 import type { RootState } from '../../store';
 
 import PageContainer from '../../components/common/PageContainer';
-import MyKeyResponsibilities from '../../components/keyResponsibilities/MyKeyResponsibilities';
+import DashboardIntro from '../../components/dashboard/DashboardIntro';
 import UpcomingAcademicEvents from '../../components/academicCalendar/UpcomingAcademicEvents';
 interface DeptDashboardData {
   myTasks: {
@@ -189,12 +189,11 @@ const DeptOverview: React.FC = () => {
 
   return (
     <PageContainer className="space-y-6">
+      <DashboardIntro />
+
       <div className="mb-4">
-        <h1 className="text-2xl font-semibold">Department Dashboard</h1>
-        <p className="text-gray-600">
-          Welcome, {user?.name} - {user?.departmentName}
-        </p>
-        <MyKeyResponsibilities />
+        <h2 className="text-xl font-semibold text-[#1E293B]">Department Dashboard</h2>
+        {user?.departmentName ? <p className="text-gray-600">{user.departmentName}</p> : null}
       </div>
 
       <UpcomingAcademicEvents />

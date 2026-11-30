@@ -20,7 +20,7 @@ import type { Task } from '../../types/task.types';
 import type { RootState } from '../../store';
 
 import PageContainer from '../../components/common/PageContainer';
-import MyKeyResponsibilities from '../../components/keyResponsibilities/MyKeyResponsibilities';
+import DashboardIntro from '../../components/dashboard/DashboardIntro';
 import UpcomingAcademicEvents from '../../components/academicCalendar/UpcomingAcademicEvents';
 interface DashboardData {
   totalTasks: number;
@@ -38,7 +38,6 @@ interface DashboardData {
 }
 
 function DirectorOverview() {
-  const user = useSelector((state: RootState) => state.auth.user);
 
   const { data, isLoading } = useQuery<DashboardData>({
     queryKey: ['director-dashboard'],
@@ -68,11 +67,9 @@ function DirectorOverview() {
 
   return (
     <PageContainer className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold text-[#1E293B]">School Manager Dashboard</h1>
-        <p className="text-sm text-[#5B6E8C] mt-1">Welcome back, {user?.name}</p>
-        <MyKeyResponsibilities />
-      </div>
+      <DashboardIntro />
+
+      <h2 className="text-xl font-semibold text-[#1E293B]">School Manager Dashboard</h2>
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">

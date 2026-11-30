@@ -22,7 +22,7 @@ import type { StaffPerformance } from '../../services/dashboardService';
 import type { Task, TaskStatus } from '../../types/task.types';
 
 import PageContainer from '../../components/common/PageContainer';
-import MyKeyResponsibilities from '../../components/keyResponsibilities/MyKeyResponsibilities';
+import DashboardIntro from '../../components/dashboard/DashboardIntro';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../store';
 import UpcomingAcademicEvents from '../../components/academicCalendar/UpcomingAcademicEvents';
@@ -80,7 +80,6 @@ const severityVariantMap = {
 function ChairmanOverview() {
   const { data: orderedHeads = [] } = useOrderedHeads();
   const navigate = useNavigate();
-  const authUser = useSelector((state: RootState) => state.auth.user);
   const queryClient = useQueryClient();
   const currentUser = useAppSelector((state) => state.auth.user);
 
@@ -248,20 +247,13 @@ function ChairmanOverview() {
 
   return (
     <PageContainer className="space-y-6">
+      <DashboardIntro />
+
       <div className="rounded-[20px] border border-[#EFF2F6] bg-white p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#185FA5]">
               Master View
-            </p>
-            <h1 className="mt-2 text-xl font-semibold text-[#1E293B] sm:text-2xl">
-              School Status And Leadership Control
-            </h1>
-            {authUser?.name ? <p className="mt-1 text-sm text-[#5B6E8C]">Welcome, {authUser.name}</p> : null}
-            <MyKeyResponsibilities />
-            <p className="mt-3 max-w-3xl text-sm leading-6 text-[#5B6E8C]">
-              Review task health, staff productivity, approvals, and
-              active alerts from one chairman dashboard.
             </p>
           </div>
 
