@@ -2,8 +2,8 @@ import { useState } from 'react';
 import MyKeyResponsibilities from '../keyResponsibilities/MyKeyResponsibilities';
 import { useAppSelector } from '../../store/hooks';
 
-/** Served from /public so the provided PNG is used as-is (no recreation in HTML). */
-export const ORG_CHART_SRC = '/AIS_Organization_Chart.png';
+/** Served from /public so the crisp vector version of the org chart (scales without blur). */
+export const ORG_CHART_SRC = '/AIS_Organization_Chart.svg';
 
 /**
  * Shared introductory area for every role's dashboard, in this exact order:
