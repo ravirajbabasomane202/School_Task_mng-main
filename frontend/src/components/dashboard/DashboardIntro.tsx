@@ -20,7 +20,7 @@ function DashboardIntro() {
       {imageFailed ? null : (
         <img
           alt="Adhira International School organization hierarchy"
-          className="block h-auto w-full"
+          className="block h-auto w-full max-w-4xl mx-auto"
           data-testid="org-chart-image"
           onError={() => setImageFailed(true)}
           src={ORG_CHART_SRC}
