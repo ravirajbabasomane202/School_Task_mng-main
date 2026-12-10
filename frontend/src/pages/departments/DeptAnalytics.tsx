@@ -5,6 +5,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import TaskStatusPieChart from '../../components/charts/TaskStatusPieChart';
 import api from '../../services/api';
 import type { RootState } from '../../store';
+import { ROLES } from '../../constants/roles';
 
 import PageContainer from '../../components/common/PageContainer';
 interface AnalyticsSummary {
@@ -36,15 +37,26 @@ interface DeptAnalyticsProps {
 
 const DeptAnalytics: React.FC<DeptAnalyticsProps> = ({ roleSlug }) => {
   const user = useSelector((state: RootState) => state.auth.user);
-  const slug = roleSlug ?? user?.role?.toLowerCase() ?? 'dept';
+  // Built-in roles keep their slug; custom roles (e.g. "Sport Teacher") use the 'me' alias,
+  // since their names contain spaces/mixed case and are not valid URL slugs.
+  const isBuiltIn = !!user?.role && (Object.values(ROLES) as string[]).includes(user.role);
+  const slug = roleSlug ?? (isBuiltIn ? user!.role.toLowerCase() : 'me');
 
-  const { data, isLoading } = useQuery<AnalyticsData>({
+  const { data, isLoading, isError } = useQuery<AnalyticsData>({
     queryKey: ['dept-analytics', slug, user?.id],
     queryFn: async () => {
-      const res = await api.get(`/dashboard/analytics/${slug}`);
+      const res = await api.get(`/dashboard/analytics/${encodeURIComponent(slug)}`);
       return res.data.data ?? res.data;
     }
   });
+
+  if (isError) {
+    return (
+      <div className="flex h-64 items-center justify-center text-sm text-[#5B6E8C]">
+        Unable to load analytics right now.
+      </div>
+    );
+  }
 
   if (isLoading || !data) {
     return (

@@ -541,7 +541,9 @@ def role_analytics(role):
         return jsonify({'success': False, 'message': 'Unauthorized', 'data': None}), 401
 
     # Allow chairman/director to query any role; others only their own
-    if user.role not in ELEVATED_ROLES and user.role != role.upper():
+    # 'me' is an alias for the caller's own role (custom roles are stored with
+    # their original casing/spaces, e.g. 'Sport Teacher', so compare loosely).
+    if user.role not in ELEVATED_ROLES and role.upper() not in (user.role.upper(), 'ME'):
         return jsonify({'success': False, 'message': 'Forbidden', 'data': None}), 403
 
     dept_id = request.args.get('department_id') or (user.department_id if user else None)
