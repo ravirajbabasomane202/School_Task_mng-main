@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import AppShell from '../components/common/AppShell';
-import { CHAIRMAN_LEVEL_ROLES, DEPARTMENT_HEAD_ROLES, ROLES } from '../constants/roles';
+import { CHAIRMAN_LEVEL_ROLES, ROLES, isDepartmentLevel } from '../constants/roles';
 import { useSocket } from '../hooks/useSocket';
 import ChangePassword from '../pages/auth/ChangePassword';
 import LandingPage from '../pages/LandingPage';
@@ -77,7 +77,7 @@ export default function AppRouter() {
           <Route path="/director/*" element={<DirectorDashboard />} />
         </Route>
 
-        <Route element={<ProtectedRoute allowedRoles={DEPARTMENT_HEAD_ROLES} />}>
+        <Route element={<ProtectedRoute isAllowed={isDepartmentLevel} />}>
           <Route path="/department" element={<AppLayout />}>
             <Route index                element={<DeptOverview />} />
             <Route path="my-tasks"      element={<AssignedTasks />} />

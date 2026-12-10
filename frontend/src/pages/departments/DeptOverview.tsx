@@ -178,6 +178,26 @@ const DeptOverview: React.FC = () => {
     return sentTo === 'ALL' ? 'border-blue-500' : 'border-amber-500';
   };
 
+  // Custom roles may have no department yet: show a simple empty state, not an error.
+  if (!user?.department_id) {
+    return (
+      <PageContainer className="space-y-6">
+        <DashboardIntro />
+        <div className="mb-4">
+          <h2 className="text-xl font-semibold text-[#1E293B]">Department Dashboard</h2>
+          {user?.departmentName ? <p className="text-gray-600">{user.departmentName}</p> : null}
+        </div>
+        <UpcomingAcademicEvents />
+        <div className="rounded-lg border border-gray-200 bg-white p-8 text-center">
+          <h3 className="text-lg font-semibold text-[#1E293B]">Nothing assigned yet</h3>
+          <p className="mt-1 text-sm text-gray-500">
+            You have no tasks or registers yet. They will appear here once the Chairman assigns them to you.
+          </p>
+        </div>
+      </PageContainer>
+    );
+  }
+
   if (isLoading || !data) {
     return (
       <PageContainer className="space-y-6">

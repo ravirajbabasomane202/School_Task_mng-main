@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { useIsDesktop } from '../../hooks/useMediaQuery';
-import { DEPARTMENT_HEAD_ROLES, ROLES, isChairmanLevel } from '../../constants/roles';
+import { ROLES, isChairmanLevel, isDepartmentLevel } from '../../constants/roles';
 import { getRoleLabel } from '../../utils/roleUtils';
 import { getAllApprovals } from '../../services/approvalService';
 import { useAppSelector } from '../../store/hooks';
@@ -131,7 +131,7 @@ function Sidebar({ isOpen = false, onClose }: SidebarProps) {
     staleTime: 60_000
   });
   const pendingApprovals = approvalsQuery.data?.length ?? 0;
-  const isDepartmentHead = user ? DEPARTMENT_HEAD_ROLES.includes(user.role) : false;
+  const isDepartmentHead = isDepartmentLevel(user?.role);
 
   let items: NavItem[];
 

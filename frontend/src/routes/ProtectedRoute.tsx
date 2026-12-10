@@ -4,9 +4,11 @@ import { useAppSelector } from '../store/hooks';
 
 interface ProtectedRouteProps {
   allowedRoles?: Role[];
+  /** Alternative to allowedRoles for open-ended role sets (e.g. custom roles). */
+  isAllowed?: (role: string) => boolean;
 }
 
-function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
+function ProtectedRoute({ allowedRoles, isAllowed }: ProtectedRouteProps) {
   const location = useLocation();
   const { isAuthenticated, user, explicitlyLoggedOut } = useAppSelector((state) => state.auth);
 
@@ -17,6 +19,10 @@ function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
   }
 
   if (allowedRoles && (!user || !allowedRoles.includes(user.role))) {
+    return <Navigate to="/unauthorized" replace />;
+  }
+
+  if (isAllowed && (!user || !isAllowed(user.role))) {
     return <Navigate to="/unauthorized" replace />;
   }
 

@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppSelector } from '../store/hooks';
-import { ROLES, isChairmanLevel } from '../constants/roles';
+import { getDashboardPath } from '../constants/roles';
 import { SCHOOL_INFO } from '../constants/schoolInfo';
 import { motion, useInView, AnimatePresence } from 'framer-motion';
 import { Menu, X } from 'lucide-react';
@@ -113,9 +113,7 @@ function LandingPage() {
 
   useEffect(() => {
     if (!isAuthenticated) return;
-    if (isChairmanLevel(user?.role)) navigate('/chairman', { replace: true });
-    else if (user?.role === ROLES.DIRECTOR) navigate('/director', { replace: true });
-    else navigate('/department', { replace: true });
+    navigate(getDashboardPath(user?.role), { replace: true });
   }, [isAuthenticated, user, navigate]);
 
   useEffect(() => {

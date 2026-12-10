@@ -67,4 +67,19 @@ export const isChairmanLevel = (role?: string | null): boolean =>
 export const isElevatedRole = (role?: string | null): boolean =>
   !!role && (ELEVATED_ROLES as string[]).includes(role);
 
+/**
+ * Department-level = everyone who is not the Chairman or the Director. Covers the
+ * built-in department heads (and Principal, as today) plus any custom role created
+ * through "Other" (e.g. Librarian), without naming any of them.
+ */
+export const isDepartmentLevel = (role?: string | null): boolean =>
+  !!role && role !== ROLES.CHAIRMAN && role !== ROLES.DIRECTOR;
+
+/** Landing route after login for any role, including custom ones. */
+export const getDashboardPath = (role?: string | null): string => {
+  if (isChairmanLevel(role)) return '/chairman';
+  if (role === ROLES.DIRECTOR) return '/director';
+  return '/department';
+};
+
 export const TASK_ASSIGNABLE_ROLES: Role[] = [ROLES.DIRECTOR, ...DEPARTMENT_HEAD_ROLES];

@@ -1,18 +1,13 @@
 import { useNavigate } from 'react-router-dom';
 import { useAppSelector } from '../../store/hooks';
-import { ROLE_LABELS, isChairmanLevel } from '../../constants/roles';
+import { getDashboardPath } from '../../constants/roles';
 import { getRoleLabel } from '../../utils/roleUtils';
 
 export default function UnauthorizedPage() {
   const navigate = useNavigate();
   const { user } = useAppSelector((state) => state.auth);
 
-  const home =
-    isChairmanLevel(user?.role)
-      ? '/chairman'
-      : user?.role === 'DIRECTOR'
-      ? '/director'
-      : '/department';
+  const home = getDashboardPath(user?.role);
 
   return (
     <div className="flex min-h-dvh items-center justify-center bg-[#F1F4F9] p-4">
