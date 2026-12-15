@@ -130,13 +130,19 @@ export const getMyTasks = async () => {
   return response.data.data;
 };
 
-export const updateTask = async (id: number, payload: UpdateTaskPayload, file?: File) => {
-  const hasFile = Boolean(file);
+/**
+ * `file` as a single File replaces the task brief attachment (unchanged behaviour); `file` as an
+ * array is proof of completion (any number of files, sent as `proof_files`).
+ */
+export const updateTask = async (id: number, payload: UpdateTaskPayload, file?: File | File[]) => {
+  const files = Array.isArray(file) ? file : file ? [file] : [];
+  const hasFile = files.length > 0;
 
   if (hasFile) {
     const formData = new FormData();
     appendTaskPayload(formData, payload);
-    formData.append('attachment', file as File);
+    if (Array.isArray(file)) files.forEach((f) => formData.append('proof_files', f));
+    else formData.append('attachment', files[0]);
 
     const response = await api.put<ApiResponse<Task>>(API_ENDPOINTS.tasks.update(id), formData, {
       headers: {
@@ -168,14 +174,15 @@ export const deleteTask = async (id: number): Promise<void> => {
 export const updateTaskStatus = async (
   id: number,
   status: import('../types/task.types').TaskStatus,
-  proofFile?: File,
+  proofFiles?: File | File[],
   comment?: string
 ): Promise<Task> => {
-  // With proof: multipart PUT to /tasks/{id} (handles both status + attachment in one request)
-  if (proofFile) {
+  const files = Array.isArray(proofFiles) ? proofFiles : proofFiles ? [proofFiles] : [];
+  // With proof: multipart PUT to /tasks/{id} (handles both status + proof files in one request)
+  if (files.length > 0) {
     const formData = new FormData();
     formData.append('status', status);
-    formData.append('attachment', proofFile);
+    files.forEach((f) => formData.append('proof_files', f));
     if (comment) formData.append('comment', comment);
     const response = await api.put<ApiResponse<Task>>(API_ENDPOINTS.tasks.update(id), formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
@@ -186,5 +193,20 @@ export const updateTaskStatus = async (
   const body: Record<string, string> = { status };
   if (comment) body.comment = comment;
   const response = await api.put<ApiResponse<Task>>(API_ENDPOINTS.tasks.status(id), body);
+  return response.data.data;
+};
+
+/** Add more proof-of-completion files to an existing task. */
+export const uploadTaskProof = async (id: number, files: File[]): Promise<Task> => {
+  const formData = new FormData();
+  files.forEach((f) => formData.append('files', f));
+  const response = await api.post<ApiResponse<Task>>(`/tasks/${id}/proof`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  });
+  return response.data.data;
+};
+
+export const deleteTaskProofFile = async (id: number, fileId: number): Promise<Task> => {
+  const response = await api.delete<ApiResponse<Task>>(`/tasks/${id}/proof/${fileId}`);
   return response.data.data;
 };

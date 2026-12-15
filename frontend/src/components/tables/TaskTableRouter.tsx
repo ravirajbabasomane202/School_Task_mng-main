@@ -24,7 +24,7 @@ const Spinner = () => (
 interface TaskTableRouterProps {
   tasks: Task[];
   emptyMessage?: string;
-  onStatusChange?: (taskId: number, newStatus: TaskStatus, proofFile?: File) => Promise<void>;
+  onStatusChange?: (taskId: number, newStatus: TaskStatus, proofFiles?: File[]) => Promise<void>;
 }
 
 const TaskTableRouter: React.FC<TaskTableRouterProps> = ({ tasks, emptyMessage, onStatusChange }) => {

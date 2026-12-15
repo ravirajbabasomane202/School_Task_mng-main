@@ -48,7 +48,8 @@ def test_late_check():
 def test_never_checked():
     due, end = D(2026, 10, 5), D(2026, 10, 11)
     assert register_check_outcome(due, None, D(2026, 10, 12), end) == CHECK_DELAYED
-    assert register_check_outcome(due, None, D(2026, 10, 8), end) == CHECK_OPEN        # window open
+    assert register_check_outcome(due, None, D(2026, 10, 7), end) == CHECK_OPEN        # last grace day
+    assert register_check_outcome(due, None, D(2026, 10, 8), end) == CHECK_DELAYED     # grace period over
     assert register_check_outcome(due, None, D(2026, 10, 4), end) == CHECK_UPCOMING    # not due yet
 
 
@@ -75,7 +76,7 @@ def test_check_keeps_due_date_and_stores_check_time_separately(app, client, auth
         assert Register.query.get(reg).next_due_date == D(2026, 10, 12)
     body = resp.get_json()['data']['occurrence']
     assert body['due_date'] == '2026-10-05' and body['checked_at'] is not None
-    assert body['dot_color'] == 'yellow'            # checked on the 8th => after due date
+    assert body['dot_color'] == 'red'               # checked on the 8th => after the 2-day grace period
 
 
 def test_due_date_is_never_overwritten(app, client, auth_headers, monkeypatch):
@@ -116,9 +117,9 @@ def test_late_check_is_reported_as_checked_after_due_date(app, client, auth_head
         assert rows[0]['completedAfterDueRegisters'] >= 1
 
 
-def test_marker_green_when_checked_on_due_date_yellow_when_after(app, client, auth_headers, monkeypatch):
+def test_marker_green_when_checked_within_grace_red_when_after(app, client, auth_headers, monkeypatch):
     h = auth_headers['chairman']
-    for day, expected in ((D(2026, 10, 5), 'green'), (D(2026, 10, 8), 'yellow')):
+    for day, expected in ((D(2026, 10, 5), 'green'), (D(2026, 10, 7), 'green'), (D(2026, 10, 8), 'red')):
         reg = _make(client, h, 'WEEKLY', D(2026, 9, 1))
         _pin(monkeypatch, day)
         assert client.patch(f'/api/registers/{reg}/occurrences/{day.isoformat()}/status',

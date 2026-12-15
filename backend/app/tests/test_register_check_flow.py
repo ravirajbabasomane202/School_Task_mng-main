@@ -22,6 +22,9 @@ IST = school_tz()
 D = date
 
 
+from app.utils.completion import GRACE_PERIOD_DAYS  # noqa: E402
+
+
 def _head(app):
     """A fresh head user per call, so counts are not polluted by other tests."""
     with app.app_context():
@@ -71,16 +74,16 @@ def test_check_on_due_date_is_green_on_time(app, client, auth_headers, monkeypat
     assert ev['due_date'] == '2026-10-05' and ev['checked_at'] is not None
 
 
-# --- check 3 days later: yellow, due_date kept, checked_at everywhere --------
+# --- check 3 days later (past the 2-day grace period): red, due_date kept, checked_at everywhere --------
 
-def test_check_three_days_later_is_yellow_and_exposes_checked_at(app, client, auth_headers, monkeypatch):
+def test_check_three_days_later_is_red_and_exposes_checked_at(app, client, auth_headers, monkeypatch):
     h = auth_headers['chairman']
     reg = _make(client, h)
     _pin(monkeypatch, D(2026, 10, 8), datetime(2026, 10, 8, 10, 42, tzinfo=IST))
     resp = _check(client, h, reg, D(2026, 10, 8))
     assert resp.status_code == 200
     occ = resp.get_json()['data']['occurrence']
-    assert occ['due_date'] == '2026-10-05' and occ['dot_color'] == 'yellow'
+    assert occ['due_date'] == '2026-10-05' and occ['dot_color'] == 'red'
     assert occ['check_timing'] == 'LATE' and occ['checked_at'].endswith('+00:00')
 
     # stored separately: due_date untouched, checked_at saved (10:42 IST == 05:12 UTC)
@@ -91,7 +94,7 @@ def test_check_three_days_later_is_yellow_and_exposes_checked_at(app, client, au
 
     # returned by EVERY register API the pages use
     ev = _event(client, h, reg, D(2026, 10, 5))
-    assert ev['dot_color'] == 'yellow' and ev['check_timing'] == 'LATE'
+    assert ev['dot_color'] == 'red' and ev['check_timing'] == 'LATE'
     assert ev['due_date'] == '2026-10-05' and ev['checked_at'] == occ['checked_at']
     assert ev['register']['due_date'] == '2026-10-05' and ev['register']['checked_at'] == occ['checked_at']
     assert ev['register']['check_timing'] == 'LATE'
@@ -124,13 +127,13 @@ def test_checked_at_survives_other_updates(app, client, auth_headers, monkeypatc
 
 # --- never checked -----------------------------------------------------------
 
-def test_never_checked_after_window_is_not_checked_outline(app, client, auth_headers, monkeypatch):
+def test_never_checked_after_grace_period_is_overdue_red(app, client, auth_headers, monkeypatch):
     h = auth_headers['chairman']
     reg = _make(client, h)
     monkeypatch.setattr('app.routes.registers._today', lambda: D(2026, 10, 13))
     ev = _event(client, h, reg, D(2026, 10, 5))
-    assert ev['outcome'] == CHECK_DELAYED and ev['dot_color'] == 'outline' and ev['checked_at'] is None
-    monkeypatch.setattr('app.routes.registers._today', lambda: D(2026, 10, 8))  # window still open
+    assert ev['outcome'] == CHECK_DELAYED and ev['dot_color'] == 'red' and ev['checked_at'] is None
+    monkeypatch.setattr('app.routes.registers._today', lambda: D(2026, 10, 7))  # last day of the grace period
     ev = _event(client, h, reg, D(2026, 10, 5))
     assert ev['outcome'] == 'OPEN' and ev['dot_color'] == 'gray'
 
@@ -139,7 +142,9 @@ def test_never_checked_after_window_is_not_checked_outline(app, client, auth_hea
 
 @pytest.mark.parametrize('checked_ist,expected', [
     (datetime(2026, 10, 5, 23, 30, tzinfo=IST), CHECK_ON_TIME),   # 18:00 UTC on the 5th
-    (datetime(2026, 10, 6, 0, 30, tzinfo=IST), CHECK_LATE),       # 19:00 UTC on the 5th: UTC date says "on time"
+    (datetime(2026, 10, 6, 0, 30, tzinfo=IST), CHECK_ON_TIME),    # inside the 2-day grace period
+    (datetime(2026, 10, 7, 23, 30, tzinfo=IST), CHECK_ON_TIME),   # last grace day, 18:00 UTC
+    (datetime(2026, 10, 8, 0, 30, tzinfo=IST), CHECK_LATE),       # 19:00 UTC on the 7th: UTC date says "on time"
     (datetime(2026, 10, 5, 0, 15, tzinfo=IST), CHECK_ON_TIME),    # 18:45 UTC on the 4th
 ])
 def test_midnight_boundaries_use_school_time_zone(checked_ist, expected):
@@ -151,9 +156,9 @@ def test_midnight_boundaries_use_school_time_zone(checked_ist, expected):
 def test_midnight_boundary_through_the_api(app, client, auth_headers, monkeypatch):
     h = auth_headers['chairman']
     reg = _make(client, h)
-    _pin(monkeypatch, D(2026, 10, 6), datetime(2026, 10, 6, 0, 30, tzinfo=IST))
-    assert _check(client, h, reg, D(2026, 10, 6)).status_code == 200
-    assert _event(client, h, reg, D(2026, 10, 5))['dot_color'] == 'yellow'
+    _pin(monkeypatch, D(2026, 10, 8), datetime(2026, 10, 8, 0, 30, tzinfo=IST))
+    assert _check(client, h, reg, D(2026, 10, 8)).status_code == 200
+    assert _event(client, h, reg, D(2026, 10, 5))['dot_color'] == 'red'
 
 
 # --- next due date -----------------------------------------------------------
@@ -238,7 +243,7 @@ def test_performance_registers_endpoint_adds_up_and_matches_by_head_id(app, clie
     at = lambda d, hh=10: datetime(d.year, d.month, d.day, hh, 0, tzinfo=IST)
     mine = _make(client, h, head_id=head, start=p1)
     _seed(app, mine, p1, 'OK', at(p1))                              # On Time Checked
-    _seed(app, mine, p2, 'OK', at(p2 + timedelta(days=2)))          # Checked After Due Date
+    _seed(app, mine, p2, 'OK', at(p2 + timedelta(days=3)))          # Checked After Due Date (past grace)
     _seed(app, mine, p3, 'REJECTED', at(p3))                        # rejected -> Not Checked
     #                                                              # p4 never checked, ended -> Delayed
     #                                                              # current period unchecked, open -> Not Checked
@@ -253,10 +258,12 @@ def test_performance_registers_endpoint_adds_up_and_matches_by_head_id(app, clie
     assert (t['onTimeChecked'], t['checkedAfterDueDate'], t['notChecked']) == (1, 1, 3)
     assert t['onTimeChecked'] + t['checkedAfterDueDate'] + t['notChecked'] == t['totalPeriodsDue'] == 5
     by_date = {p['date']: p for p in data['summaries'][0]['periods']}
-    assert by_date[p2.isoformat()]['check_timing'] == 'LATE' and by_date[p2.isoformat()]['dot_color'] == 'yellow'
+    assert by_date[p2.isoformat()]['check_timing'] == 'LATE' and by_date[p2.isoformat()]['dot_color'] == 'red'
     assert by_date[p2.isoformat()]['checked_at'] is not None
     assert by_date[p4.isoformat()]['outcome'] == 'DELAYED'
-    assert by_date[current.isoformat()]['outcome'] == 'OPEN'
+    # unchecked current period: open until its 2-day grace period is over, overdue after
+    still_in_grace = school_today() <= current + timedelta(days=GRACE_PERIOD_DAYS)
+    assert by_date[current.isoformat()]['outcome'] == ('OPEN' if still_in_grace else 'DELAYED')
 
 
 def test_future_periods_are_not_due_yet(app, client, auth_headers):
@@ -279,10 +286,12 @@ def test_dashboard_rows_carry_the_four_buckets(app, client, auth_headers):
     reg = _make(client, h, head_id=head, start=p1)
     at = lambda d, hh=10: datetime(d.year, d.month, d.day, hh, 0, tzinfo=IST)
     _seed(app, reg, p1, 'OK', at(p1))
-    _seed(app, reg, p2, 'OK', at(p2 + timedelta(days=2)))
+    _seed(app, reg, p2, 'OK', at(p2 + timedelta(days=3)))   # past the 2-day grace period
     _seed(app, reg, p3, 'REJECTED', at(p3))
     row = _row(app, head, p1, school_today())
+    current = period_bounds('WEEKLY', school_today())[0]
+    current_overdue = int(school_today() > current + timedelta(days=GRACE_PERIOD_DAYS))
     assert (row['onTimeCompleteRegisters'], row['completedAfterDueRegisters'],
-            row['notCheckedRegisters'], row['delayedRegisters']) == (1, 1, 2, 1)
+            row['notCheckedRegisters'], row['delayedRegisters']) == (1, 1, 2, 1 + current_overdue)
     assert row['totalPeriodsDue'] == 5
-    assert row['pendingRegisters'] == 2   # unchanged legacy field: delayed + rejected (open periods excluded)
+    assert row['pendingRegisters'] == 2 + current_overdue   # legacy field: delayed + rejected (open periods excluded)

@@ -22,7 +22,9 @@ class Config:
     LOGIN_RATE_LIMIT_WINDOW_SECONDS = int(os.environ.get('LOGIN_RATE_LIMIT_WINDOW_SECONDS', 900))
 
     UPLOAD_FOLDER = os.path.join(BASE_DIR, os.environ.get('UPLOAD_FOLDER', 'uploads'))
-    MAX_CONTENT_LENGTH = int(os.environ.get('MAX_CONTENT_LENGTH', 16777216))
+    # Whole request limit. Several files (up to 10 x 10 MB each, see utils/file_utils.py) can travel in one
+    # request, so this is larger than a single file's limit.
+    MAX_CONTENT_LENGTH = int(os.environ.get('MAX_CONTENT_LENGTH', 110 * 1024 * 1024))
     ALLOWED_EXTENSIONS = {'pdf', 'png', 'jpg', 'jpeg', 'doc', 'docx', 'xlsx', 'xls', 'txt'}
 
     FRONTEND_URL = os.environ.get('FRONTEND_URL', 'http://localhost:5173')

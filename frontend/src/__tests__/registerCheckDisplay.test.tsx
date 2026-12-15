@@ -57,7 +57,9 @@ describe('register check display', () => {
     const labels = DOT_LEGEND.map((d) => d.label);
     expect(new Set(colors).size).toBe(colors.length);
     expect(new Set(labels).size).toBe(labels.length);
-    expect(DOT_LEGEND.find((d) => d.color === 'yellow')?.label).toBe('Checked After Due Date');
-    expect(DOT_LEGEND.find((d) => d.color === 'outline')?.label).toBe('Not Checked');
+    // green = completed on time or within the 2-day grace period; red = overdue / rejected
+    expect(DOT_LEGEND.find((d) => d.color === 'green')?.label).toMatch(/2-day grace/);
+    expect(DOT_LEGEND.find((d) => d.color === 'red')?.label).toBe('Overdue / Rejected');
+    expect(DOT_LEGEND.some((d) => d.color === 'yellow' || d.color === 'outline')).toBe(false);
   });
 });

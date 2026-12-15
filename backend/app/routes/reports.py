@@ -26,7 +26,8 @@ from app.utils.labels import (
     LABEL_NOT_COMPLETED, LABEL_ON_TIME_CHECKED, LABEL_ON_TIME_COMPLETE, LABEL_TOTAL_REQUIRED_DUE,
 )
 from app.utils.completion import (
-    CAT_LATE, CAT_ON_TIME, CAT_PENDING, as_utc_date, task_completion_category
+    CAT_LATE, CAT_ON_TIME, CAT_PENDING, as_utc_date, task_completion_category,
+    task_grace_deadline, task_is_overdue, task_status_color
 )
 
 reports_bp = Blueprint('reports', __name__)
@@ -285,6 +286,9 @@ def _task_rows(tasks):
                 'dueDate': task.due_date.isoformat() if task.due_date else None,
                 'department': task.department.name if task.department else '',
                 'daysOverdue': days_overdue,
+                'graceDeadline': task_grace_deadline(task).isoformat() if task.due_date else None,
+                'isOverdue': task_is_overdue(task),
+                'statusColor': task_status_color(task),
                 'completionCategory': _completion_category(task)
             }
         )

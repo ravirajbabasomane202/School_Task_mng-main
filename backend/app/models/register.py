@@ -389,8 +389,13 @@ class Register(db.Model):
             computed_status, dot_color = cls['computed_status'], cls['dot_color']
         elif current_due is not None:
             # Unchecked, window still open: "Pending" in the list (enum unchanged),
-            # drawn grey -- yellow is reserved for "Checked After Due Date".
-            computed_status, dot_color = 'PENDING', 'gray'
+            # drawn grey while the due date + 2-day grace period has not passed,
+            # red (Overdue) once it has.
+            period = self.current_period(today)
+            cls = classify_register_period(
+                None, current_due, period[1] if period else None, None, today
+            )
+            computed_status, dot_color = 'PENDING', ('red' if cls['outcome'] == 'DELAYED' else 'gray')
         else:
             computed_status, dot_color = 'UPCOMING', 'gray'
 

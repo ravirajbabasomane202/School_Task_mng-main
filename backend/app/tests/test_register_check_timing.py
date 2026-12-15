@@ -200,10 +200,10 @@ def test_check_at_2330_ist_on_due_day_is_on_time():
     assert register_check_outcome(DUE, checked, D(2026, 10, 20), PERIOD_END) == CHECK_ON_TIME
 
 
-def test_check_at_0030_ist_the_day_after_is_late_even_though_utc_date_is_still_the_due_day():
+def test_check_at_0030_ist_after_the_grace_period_is_late_even_though_utc_date_is_still_on_time():
     from app.utils.completion import CHECK_LATE, register_check_outcome
-    checked = ist(D(2026, 10, 6), 0, 30)             # 19:00 UTC on the 5th
-    assert checked.date() == DUE                     # the UTC calendar day would say "on time"
+    checked = ist(D(2026, 10, 8), 0, 30)             # 19:00 UTC on the 7th (last grace day)
+    assert checked.date() == D(2026, 10, 7)          # the UTC calendar day would say "on time"
     assert register_check_outcome(DUE, checked, D(2026, 10, 20), PERIOD_END) == CHECK_LATE
 
 
@@ -216,7 +216,7 @@ def test_check_at_0030_ist_on_due_day_is_on_time():
 def test_naive_stored_datetimes_are_read_as_utc():
     """SQLite hands back naive datetimes; they were stored as UTC."""
     from app.utils.completion import CHECK_LATE, register_check_outcome
-    naive_utc = ist(D(2026, 10, 6), 0, 30).replace(tzinfo=None)
+    naive_utc = ist(D(2026, 10, 8), 0, 30).replace(tzinfo=None)
     assert register_check_outcome(DUE, naive_utc, D(2026, 10, 20), PERIOD_END) == CHECK_LATE
 
 
@@ -227,10 +227,10 @@ def test_midnight_boundary_is_classified_the_same_by_every_api(app, client, auth
     on_time_reg = _register(app, head_id=uid)
     late_reg = _register(app, head_id=uid)
     _row(app, on_time_reg, DUE, 'OK', ist(DUE, 23, 30))
-    _row(app, late_reg, DUE, 'OK', ist(D(2026, 10, 6), 0, 30))
+    _row(app, late_reg, DUE, 'OK', ist(D(2026, 10, 8), 0, 30))
     _pin(monkeypatch, D(2026, 10, 9))
     assert _calendar_event(client, h, on_time_reg)['dot_color'] == 'green'
-    assert _calendar_event(client, h, late_reg)['dot_color'] == 'yellow'
+    assert _calendar_event(client, h, late_reg)['dot_color'] == 'red'
     with app.app_context():
         row = next(r for r in _staff_performance_rows(D(2026, 10, 1), D(2026, 10, 31), today=D(2026, 10, 9))
                    if r['userId'] == uid)

@@ -31,6 +31,7 @@ const chairmanItems: NavItem[] = [
   { color: '#2563EB', group: 'Admin', label: 'Performance', to: '/chairman/performance' },
   { color: '#059669', group: 'Admin', label: 'Leave Management', to: '/chairman/leave' },
   { color: '#6366F1', group: 'Modules', label: 'Imp Documents', to: '/documents' },
+  { color: '#0EA5A4', group: 'Modules', label: 'Budget Requests', to: '/budget-requests' },
   { color: '#DC2626', group: 'Modules', label: 'Imp Notification', to: '/imp-notifications' },
   { color: '#0891B2', group: 'Modules', label: 'Academic Calendar', to: '/academic-calendar' },
 ];
@@ -54,6 +55,7 @@ const baseDeptItems: NavItem[] = [
   { color: '#059669', group: 'Modules', label: 'Leave', to: '/department/leave' },
   { color: '#0EA5A4', group: 'Modules', label: 'Registers', to: '/department/registers' },
   { color: '#6366F1', group: 'Modules', label: 'Imp Documents', to: '/documents' },
+  { color: '#0EA5A4', group: 'Modules', label: 'Budget Requests', to: '/budget-requests' },
   { color: '#DC2626', group: 'Modules', label: 'Imp Notification', to: '/imp-notifications' },
   { color: '#0891B2', group: 'Modules', label: 'Academic Calendar', to: '/academic-calendar' },
   { color: '#D64545', group: 'Modules', label: 'Notifications', to: '/department/notifications' },
@@ -98,6 +100,7 @@ const directorItems: NavItem[] = [
   { color: '#0EA5A4', group: 'Admin',   label: 'Announcements',   to: '/director/announcements' },
   { color: '#059669', group: 'Admin',   label: 'Leave Management',to: '/director/leave' },
   { color: '#6366F1', group: 'Modules', label: 'Imp Documents', to: '/documents' },
+  { color: '#0EA5A4', group: 'Modules', label: 'Budget Requests', to: '/budget-requests' },
   { color: '#DC2626', group: 'Modules', label: 'Imp Notification', to: '/imp-notifications' },
   { color: '#0891B2', group: 'Modules', label: 'Academic Calendar', to: '/academic-calendar' },
 ];

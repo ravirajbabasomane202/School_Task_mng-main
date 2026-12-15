@@ -167,9 +167,9 @@ function TaskMonitoring() {
     }
   };
 
-  const handleStatusChange = async (taskId: number, newStatus: import('../../types/task.types').TaskStatus, proofFile?: File) => {
+  const handleStatusChange = async (taskId: number, newStatus: import('../../types/task.types').TaskStatus, proofFiles?: File[]) => {
     try {
-      await taskService.updateTaskStatus(taskId, newStatus, proofFile);
+      await taskService.updateTaskStatus(taskId, newStatus, proofFiles);
     } catch (e) {
       toast.error(getStatusErrorMessage(e));
       throw e;

@@ -10,10 +10,13 @@ export const DOT_CLASS: Record<RegisterDotColor, string> = {
   outline: 'border-2 border-[#64748B] bg-transparent',
 };
 
+/**
+ * Backend colours: green = completed on time or inside the 2-day grace period,
+ * red = overdue (past the grace period, checked late or never) or rejected,
+ * gray = open / future. `yellow` / `outline` remain styled only for older data.
+ */
 export const DOT_LEGEND: { color: RegisterDotColor; label: string }[] = [
-  { color: 'green', label: L.onTimeChecked },
-  { color: 'yellow', label: L.checkedAfterDueDate },
-  { color: 'outline', label: L.notChecked },
-  { color: 'red', label: 'Rejected' },
+  { color: 'green', label: 'Completed (on time or within 2-day grace)' },
+  { color: 'red', label: 'Overdue / Rejected' },
   { color: 'gray', label: 'Open / Future' },
 ];

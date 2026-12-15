@@ -19,6 +19,7 @@ import api from '../../services/api';
 import Modal from '../common/Modal';
 import ResponsiveTable from '../common/ResponsiveTable';
 import { useIsMobile } from '../../hooks/useMediaQuery';
+import MultiFileUploader from '../common/MultiFileUploader';
 const statusVariant: Record<TaskStatus, 'blue' | 'amber' | 'green' | 'red' | 'gray'> = {
   PENDING: 'blue', IN_PROGRESS: 'amber', COMPLETED: 'green', DELAYED: 'red', ESCALATED: 'gray',
 };
@@ -41,20 +42,20 @@ const FILTER_STATUSES = ALL_TASK_STATUSES;
 function StatusModal({
   task, onClose, onConfirm, availableStatuses, showAssigneeHint,
 }: {
-  task: Task; onClose: () => void; onConfirm: (s: TaskStatus, f?: File) => Promise<void>;
+  task: Task; onClose: () => void; onConfirm: (s: TaskStatus, f?: File[]) => Promise<void>;
   availableStatuses: TaskStatus[]; showAssigneeHint: boolean;
 }) {
   const [newStatus, setNewStatus] = useState<TaskStatus>(
     availableStatuses.includes(task.status) ? task.status : availableStatuses[0]
   );
-  const [proof, setProof] = useState<File | undefined>();
+  const [proof, setProof] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
   const handleConfirm = async () => {
-    if (newStatus === 'COMPLETED' && !proof) { setErr('Upload task proof for Completed status.'); return; }
+    if (newStatus === 'COMPLETED' && proof.length === 0) { setErr('Upload task proof for Completed status.'); return; }
     setSaving(true);
-    try { await onConfirm(newStatus, proof); onClose(); }
+    try { await onConfirm(newStatus, proof.length ? proof : undefined); onClose(); }
     catch (e) { setErr(getStatusErrorMessage(e, 'Failed to update. Try again.')); }
     finally { setSaving(false); }
   };
@@ -87,12 +88,12 @@ function StatusModal({
       </label>
       {showAssigneeHint && <p className="mt-2 text-[11px] text-[#8A99B0]">{ASSIGNEE_STATUS_HINT}</p>}
       {newStatus === 'COMPLETED' && (
-        <label className="mt-3 flex flex-col gap-1.5">
-          <span className="text-[12px] font-medium text-[#36506C]">Task Proof <span className="text-red-500">*</span></span>
-          <input type="file" accept=".pdf,.jpg,.jpeg,.png,.docx"
-            className="min-h-[38px] w-full min-w-0 rounded-[10px] border border-dashed border-[#C9D6E5] bg-[#F8F9FC] px-3 py-2 text-sm text-[#36506C] file:mr-3 file:rounded-full file:border-0 file:bg-white file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#185FA5]"
-            onChange={(e) => { setProof(e.target.files?.[0]); setErr(null); }} />
-        </label>
+        <div className="mt-3">
+          <MultiFileUploader
+            label="Task Proof" required files={proof}
+            onChange={(f) => { setProof(f); setErr(null); }}
+          />
+        </div>
       )}
       {err && <p className="mt-2 text-xs text-red-600">{err}</p>}
     </Modal>
@@ -102,7 +103,7 @@ function StatusModal({
 interface AdmissionTaskTableProps {
   tasks: Task[];
   emptyMessage?: string;
-  onStatusChange?: (taskId: number, newStatus: TaskStatus, proofFile?: File) => Promise<void>;
+  onStatusChange?: (taskId: number, newStatus: TaskStatus, proofFiles?: File[]) => Promise<void>;
   currentUserId?: number | null;
 }
 

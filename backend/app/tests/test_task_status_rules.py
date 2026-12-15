@@ -70,6 +70,9 @@ def _current_status(task_id):
 ENDPOINTS = ['status', 'put']
 
 
+# The 2-day grace period (GRACE_PERIOD_DAYS) in hours.
+GRACE_HOURS = 48
+
 class TestAssignerRights:
     @pytest.mark.parametrize('endpoint', ENDPOINTS)
     @pytest.mark.parametrize('new_status', ALL_STATUSES)
@@ -228,7 +231,7 @@ class TestAutoDelayed:
         from app.models.notification import Notification
         from app.models.task import Task, TaskHistory
 
-        task_id = make_task(status='IN_PROGRESS', due_in_hours=-2)
+        task_id = make_task(status='IN_PROGRESS', due_in_hours=-(GRACE_HOURS + 2))
         assert Task.mark_overdue_delayed() >= 1
         assert _current_status(task_id) == 'DELAYED'
 
@@ -236,10 +239,20 @@ class TestAutoDelayed:
         assert row.old_status == 'IN_PROGRESS'
         assert row.new_status == 'DELAYED'
         assert row.updated_by == users['assigner']
-        assert row.comment == 'Auto-marked delayed: due date passed'
+        assert row.comment == Task.AUTO_DELAY_COMMENT
+        assert 'grace' in row.comment
 
         notified = {n.user_id for n in Notification.query.filter_by(task_id=task_id, type='TASK_DELAYED')}
         assert notified == {users['assignee'], users['assigner']}
+
+    def test_task_inside_grace_period_is_not_delayed(self, make_task):
+        from app.models.task import Task
+        # 1 hour and ~1.9 days past the due date: both still inside the 2-day grace period.
+        just_late = make_task(status='PENDING', due_in_hours=-1)
+        almost = make_task(status='IN_PROGRESS', due_in_hours=-(GRACE_HOURS - 2))
+        Task.mark_overdue_delayed()
+        assert _current_status(just_late) == 'PENDING'
+        assert _current_status(almost) == 'IN_PROGRESS'
 
     def test_not_overdue_and_terminal_tasks_untouched(self, make_task):
         from app.models.task import Task
@@ -252,6 +265,6 @@ class TestAutoDelayed:
         assert _current_status(escalated) == 'ESCALATED'
 
     def test_get_route_triggers_auto_delay(self, client, auth_headers, make_task):
-        task_id = make_task(status='PENDING', due_in_hours=-3)
+        task_id = make_task(status='PENDING', due_in_hours=-(GRACE_HOURS + 3))
         assert client.get(f'/api/tasks/{task_id}', headers=auth_headers['chairman']).status_code == 200
         assert _current_status(task_id) == 'DELAYED'

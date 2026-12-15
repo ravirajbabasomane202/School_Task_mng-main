@@ -65,14 +65,16 @@ def test_completion_category_rules(app):
     due = _now()
     on_time = Task(status='COMPLETED', due_date=due, completed_at=due - timedelta(days=1))
     same_day = Task(status='COMPLETED', due_date=due, completed_at=due)
-    late = Task(status='COMPLETED', due_date=due, completed_at=due + timedelta(days=2))
+    within_grace = Task(status='COMPLETED', due_date=due, completed_at=due + timedelta(days=2))
+    late = Task(status='COMPLETED', due_date=due, completed_at=due + timedelta(days=3))
     no_due = Task(status='COMPLETED', due_date=None, completed_at=due)
     no_due_no_done = Task(status='COMPLETED', due_date=None, completed_at=None)
     no_done = Task(status='COMPLETED', due_date=due, completed_at=None, updated_at=None)
-    naive = Task(status='COMPLETED', due_date=datetime(2026, 1, 10), completed_at=datetime(2026, 1, 12))
+    naive = Task(status='COMPLETED', due_date=datetime(2026, 1, 10), completed_at=datetime(2026, 1, 13))
 
     assert _completion_category(on_time) == 'ON_TIME'
     assert _completion_category(same_day) == 'ON_TIME'
+    assert _completion_category(within_grace) == 'ON_TIME'   # 2-day grace period
     assert _completion_category(late) == 'LATE'
     assert _completion_category(no_due) == 'ON_TIME'
     assert _completion_category(no_due_no_done) == 'ON_TIME'

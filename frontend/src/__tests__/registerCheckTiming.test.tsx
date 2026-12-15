@@ -110,15 +110,13 @@ describe('UI shows Due Date and Checked On for a late check', () => {
 });
 
 describe('legend: each colour has exactly one meaning', () => {
-  it('yellow is only Checked After Due Date; Not Checked has its own marker', () => {
+  it('green covers on-time and grace-period checks; red is overdue / rejected; no yellow', () => {
     render(<RegisterLegend />);
     const legend = screen.getByTestId('register-legend');
-    expect(within(legend).getByText('Checked After Due Date')).toBeInTheDocument();
-    expect(within(legend).getByText('Not Checked')).toBeInTheDocument();
-    expect(within(legend).queryByText(/Missed/i)).toBeNull();
-    const yellowItems = Array.from(legend.querySelectorAll('span.bg-\\[\\#EAB308\\]'));
-    expect(yellowItems).toHaveLength(1);
-    expect(yellowItems[0].parentElement).toHaveTextContent('Checked After Due Date');
+    expect(within(legend).getByText(/Completed \(on time or within 2-day grace\)/)).toBeInTheDocument();
+    expect(within(legend).getByText('Overdue / Rejected')).toBeInTheDocument();
+    expect(legend.querySelectorAll('span.bg-\\[\\#EAB308\\]')).toHaveLength(0);
+    expect(legend.querySelectorAll('span.bg-\\[\\#EF4444\\]')).toHaveLength(1);
   });
 
   it('the calendar shows the legend, and a not-checked marker is not yellow', () => {

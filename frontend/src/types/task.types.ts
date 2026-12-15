@@ -46,6 +46,14 @@ export interface Task {
   due_date: string;
   attachment_path: string | null;
   proof_path: string | null;
+  /** Every proof-of-completion file (a task can have several). `proof_path` is the latest one. */
+  proof_files?: import('../utils/attachments').AttachmentRecord[];
+  /** Original due date + 2-day grace period (informational; `due_date` itself never moves). */
+  grace_deadline?: string | null;
+  grace_period_days?: number;
+  is_overdue?: boolean;
+  /** green = completed on time / within grace, red = overdue, null = still open inside the window */
+  status_color?: 'green' | 'red' | null;
   completed_at: string | null;
   created_at?: string | null;
   updated_at?: string | null;

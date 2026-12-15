@@ -14,6 +14,8 @@ import type { Task, TaskHistory, TaskStatus } from '../../types/task.types';
 import { isChairmanLevel } from '../../constants/roles';
 import { downloadAuthenticatedUpload } from '../../utils/fileDownload';
 import PageContainer from '../../components/common/PageContainer';
+import MultiFileUploader from '../../components/common/MultiFileUploader';
+import AttachmentList from '../../components/common/AttachmentList';
 import {
   ASSIGNEE_STATUS_HINT,
   getAllowedStatuses,
@@ -192,26 +194,26 @@ function StatusChangeModal({
 }: {
   task: Task;
   onClose: () => void;
-  onConfirm: (newStatus: TaskStatus, proof?: File) => Promise<void>;
+  onConfirm: (newStatus: TaskStatus, proof?: File[]) => Promise<void>;
   availableStatuses: TaskStatus[];
   showAssigneeHint: boolean;
 }) {
   const [newStatus, setNewStatus] = useState<TaskStatus>(
     availableStatuses.includes(task.status) ? task.status : availableStatuses[0]
   );
-  const [proof, setProof] = useState<File | undefined>();
+  const [proof, setProof] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const needsProof = newStatus === 'COMPLETED';
 
   const handleConfirm = async () => {
-    if (needsProof && !proof) {
+    if (needsProof && proof.length === 0) {
       setErr('Please upload task proof before marking as Completed.');
       return;
     }
     setSaving(true);
     try {
-      await onConfirm(newStatus, proof);
+      await onConfirm(newStatus, proof.length ? proof : undefined);
       onClose();
     } catch (e) {
       setErr(getStatusErrorMessage(e));
@@ -237,17 +239,9 @@ function StatusChangeModal({
       </label>
       {showAssigneeHint && <p className="mt-2 text-[11px] text-[#8A99B0]">{ASSIGNEE_STATUS_HINT}</p>}
       {needsProof && (
-        <label className="mt-4 flex flex-col gap-1.5">
-          <span className="text-[12px] font-medium text-[#36506C]">
-            Proof of Completion <span className="text-[#D64545]">*</span>
-          </span>
-          <input
-            accept="image/*,application/pdf"
-            className="text-sm text-[#36506C]"
-            onChange={(e) => setProof(e.target.files?.[0])}
-            type="file"
-          />
-        </label>
+        <div className="mt-3">
+          <MultiFileUploader label="Proof of Completion" required files={proof} onChange={(f) => { setProof(f); setErr(null); }} />
+        </div>
       )}
       {err && <p className="mt-3 text-xs text-[#D64545]">{err}</p>}
       <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end [&>button]:w-full sm:[&>button]:w-auto">
@@ -286,7 +280,7 @@ function TaskDetailContent() {
 
   const task = taskQuery.data;
 
-  const handleStatusChange = async (newStatus: TaskStatus, proof?: File) => {
+  const handleStatusChange = async (newStatus: TaskStatus, proof?: File[]) => {
     if (!task) return;
     try {
       await taskService.updateTaskStatus(task.id, newStatus, proof);
@@ -432,7 +426,9 @@ function TaskDetailContent() {
             )}
           </MetaField>
           <MetaField label="Completion Proof">
-            {task.proof_path ? (
+            {(task.proof_files?.length ?? 0) > 0 ? (
+              <AttachmentList files={task.proof_files ?? []} />
+            ) : task.proof_path ? (
               <button
                 type="button"
                 className="text-sm font-semibold text-[#185FA5] hover:underline"

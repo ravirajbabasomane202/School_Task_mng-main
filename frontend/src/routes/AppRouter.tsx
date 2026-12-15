@@ -28,6 +28,7 @@ import ProtectedRoute from './ProtectedRoute';
 import AnalyticsRouter from '../pages/departments/analytics/AnalyticsRouter';
 import AnimatedLogo from '../components/brand/AnimatedLogo';
 
+import BudgetRequestsPage from '../pages/departments/BudgetRequestsPage';
 const DailyReport  = lazy(() => import('../pages/reports/DailyReport'));
 const WeeklyReport = lazy(() => import('../pages/reports/WeeklyReport'));
 
@@ -61,6 +62,7 @@ export default function AppRouter() {
             <Route path="/change-password" element={<ChangePassword />} />
             <Route path="/notifications"   element={<NotificationsPage />} />
             <Route path="/documents"       element={<ImportantDocumentsPage />} />
+            <Route path="/budget-requests" element={<BudgetRequestsPage />} />
             <Route path="/academic-calendar" element={<AcademicCalendarPage />} />
             <Route path="/imp-notifications" element={<ImpNotificationsPage />} />
             <Route path="/reports/daily"   element={<Suspense fallback={<PageSpinner />}><DailyReport /></Suspense>} />

@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2296 1410" role="img" aria-label="Adhira International School hierarchy: President / Chairman, Principal Director, and eight departments">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2296 1410" role="img" aria-label="Adhira International School hierarchy: President / Chairman, Principal, and eight departments">
 <defs><filter id="sh" x="-5%" y="-5%" width="110%" height="120%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#12295A" flood-opacity="0.18"/></filter></defs>
 <style>text{font-family:"DejaVu Sans","Segoe UI",Verdana,Arial,sans-serif;font-weight:700;text-anchor:middle}</style>
 <text x="1148" y="92" font-size="58" fill="#12295A" style="font-weight:800">ADHIRA INTERNATIONAL SCHOOL HIERARCHY</text>
-<text x="1148" y="130" font-size="26" fill="#5B6E8C" style="font-weight:400">Reporting structure under the President / Chairman and Principal Director</text>
+<text x="1148" y="130" font-size="26" fill="#5B6E8C" style="font-weight:400">Reporting structure under the President / Chairman and Principal</text>
 <g stroke="#5B79B0" stroke-width="4" fill="none">
 <path d="M1148 261V329M1148 411V458"/>
 <path d="M186 458H2111"/>
@@ -18,7 +18,7 @@
 <rect x="966" y="165" width="365" height="96" rx="10" fill="#12295A" stroke="#C9A227" stroke-width="2" filter="url(#sh)"/>
 <text x="1148" y="223" font-size="28" fill="#fff">President / Chairman</text>
 <rect x="966" y="329" width="365" height="82" rx="10" fill="#12295A" stroke="#C9A227" stroke-width="2" filter="url(#sh)"/>
-<text x="1148" y="381" font-size="36" fill="#fff">Principal Director</text>
+<text x="1148" y="381" font-size="36" fill="#fff">Principal</text>
 <g stroke="#5B79B0" stroke-width="4" fill="none"><path d="M79 622V889.2"/>
 <path d="M79 706.0H96"/>
 <path d="M79 797.6H96"/>

@@ -29,9 +29,9 @@ function AssignedTasks() {
     }
   }, [dispatch, tasksQuery.data]);
 
-  const handleStatusChange = async (taskId: number, newStatus: TaskStatus, proofFile?: File) => {
+  const handleStatusChange = async (taskId: number, newStatus: TaskStatus, proofFiles?: File[]) => {
     try {
-      const updated = await taskService.updateTaskStatus(taskId, newStatus, proofFile);
+      const updated = await taskService.updateTaskStatus(taskId, newStatus, proofFiles);
       dispatch(upsertTask(updated));
       toast.success(`Status updated to ${newStatus.replace('_', ' ')}.`);
       await queryClient.invalidateQueries({ queryKey: ['tasks', 'my-tasks'] });

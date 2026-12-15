@@ -6,11 +6,12 @@ from sqlalchemy.exc import IntegrityError
 from app.extensions import db
 from app.models.department import Department
 from app.models.notification import Notification
-from app.models.task import Task, TaskHistory
+from app.models.task import Task, TaskHistory, TaskProofFile
 from app.models.task_catalog import TaskHeadline, TaskSubTask
 from app.models.user import TASK_ASSIGNABLE_ROLES, User
 from app.sockets.emitter import emit_notification, emit_task_updated
-from app.utils.file_utils import save_task_attachment
+from app.utils.completion import grace_deadline
+from app.utils.file_utils import delete_file, save_attachment, save_task_attachment, validate_attachments
 from app.utils.permissions import ASSIGNEE_ONLY_ROLES, CHAIRMAN_LEVEL_ROLES, ELEVATED_ROLES
 from app.utils.response import error, success
 
@@ -61,6 +62,33 @@ def _aware(moment):
 
 def _is_future(moment):
     return moment is not None and _aware(moment) > datetime.now(timezone.utc)
+
+
+def _within_grace(due):
+    """True while ``due`` + the 2-day grace period has not passed yet."""
+    return due is not None and _aware(grace_deadline(due)) >= datetime.now(timezone.utc)
+
+
+def _request_proof_files():
+    """Proof files sent with a request: the ``proof_files`` field (any number) plus
+    the legacy single ``attachment`` field when the task is being completed."""
+    return request.files.getlist('proof_files')
+
+
+def _has_proof(task):
+    return bool(task.proof_files or task.proof_path)
+
+
+def _add_proof_files(task, files, user):
+    """Store ``files`` (already validated) as proof of completion for ``task``.
+    Returns the stored relative paths. ``task.proof_path`` points at the latest."""
+    stored = []
+    for f in files:
+        meta = save_attachment(f, 'tasks', task.id)
+        stored.append(meta['file_path'])
+        db.session.add(TaskProofFile(task_id=task.id, uploaded_by=user.id, **meta))
+        task.proof_path = meta['file_path']
+    return stored
 
 
 def _find_duplicate(task_headline, sub_task, assigned_to, start_date, due_date, exclude_id=None):
@@ -322,7 +350,7 @@ def _validate_status_change(user, task, new_status, has_proof=False):
     else:
         return ('Only the task assigner or assignee can change the status of this task.', 403)
 
-    if new_status == 'COMPLETED' and not (task.attachment_path or task.proof_path or has_proof):
+    if new_status == 'COMPLETED' and not (task.attachment_path or _has_proof(task) or has_proof):
         return ('Proof of completion (attachment) is required to mark a task as Completed.', 400)
 
     return None
@@ -711,14 +739,26 @@ def update_task(task_id):
     if request.content_type and 'multipart' in request.content_type:
         data = request.form.to_dict()
         file = request.files.get('attachment')
+        proof_files = _request_proof_files()
     else:
         data = request.get_json() or {}
         file = None
+        proof_files = []
 
     if 'title' in data:
         return error('Use task_headline and sub_task instead of title', 400)
 
     restricted = _is_restricted_assignee(user, task)
+
+    # Proof of completion can be any number of files (`proof_files`). The legacy
+    # single `attachment` field still counts as proof whenever the task is being
+    # (or already is) completed, otherwise it replaces the task's brief.
+    legacy_is_proof = bool(file) and (
+        restricted or data.get('status') == 'COMPLETED' or task.status == 'COMPLETED'
+    )
+    new_proof, problem = validate_attachments(proof_files + ([file] if legacy_is_proof else []))
+    if problem:
+        return error(problem, 400)
     if restricted:
         changed = _changed_protected_fields(task, data)
         if changed:
@@ -732,7 +772,7 @@ def update_task(task_id):
     # that echoes the current value) is not a status change.
     status_changing = 'status' in data and data['status'] != old_status
     if status_changing:
-        problem = _validate_status_change(user, task, data['status'], has_proof=bool(file))
+        problem = _validate_status_change(user, task, data['status'], has_proof=bool(file) or bool(new_proof))
         if problem:
             return error(problem[0], problem[1])
 
@@ -850,7 +890,7 @@ def update_task(task_id):
     # into the future (and isn't setting a status themselves), put it back to the
     # status it had before it was auto-delayed instead of leaving it stuck DELAYED.
     if (due_changed and is_assigner and not status_changing
-            and task.status == 'DELAYED' and _is_future(task.due_date)):
+            and task.status == 'DELAYED' and _within_grace(task.due_date)):
         last_delay = (TaskHistory.query
                       .filter_by(task_id=task.id, new_status='DELAYED')
                       .order_by(TaskHistory.updated_at.desc(), TaskHistory.id.desc())
@@ -881,14 +921,20 @@ def update_task(task_id):
         db.session.add(history)
         status_notif = _notify_status_change(user, task, new_status)
 
-    if file:
-        # If the task is being marked complete, save as proof; otherwise replace the brief attachment
-        if restricted or data.get('status') == 'COMPLETED' or task.status == 'COMPLETED':
-            task.proof_path = save_task_attachment(file, task.id)
-        else:
-            task.attachment_path = save_task_attachment(file, task.id)
+    stored_proof = []
+    if new_proof:
+        stored_proof = _add_proof_files(task, new_proof, user)
+    elif file:
+        # Not proof: replace the task's brief attachment
+        task.attachment_path = save_task_attachment(file, task.id)
 
-    db.session.commit()
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        for path in stored_proof:
+            delete_file(path)
+        raise
     if status_notif:
         emit_notification(status_notif.user_id, status_notif.to_dict())
     for notif in extra_notifications:
@@ -959,8 +1005,11 @@ def delete_task(task_id):
     # (task_id is nullable), so the delete can't trip the foreign key. Task history
     # rows are removed with the task (cascade).
     Notification.query.filter_by(task_id=task.id).update({'task_id': None}, synchronize_session=False)
+    proof_paths = [f.file_path for f in task.proof_files]
     db.session.delete(task)
     db.session.commit()
+    for path in proof_paths:
+        delete_file(path)
     return success({'id': task_id}, 'Task deleted')
 
 
@@ -975,18 +1024,77 @@ def upload_attachment(task_id):
     if not _can_edit_task(user, task):
         return error('Forbidden', 403)
 
-    file = request.files.get('attachment')
-    if not file:
+    files = request.files.getlist('attachment') + request.files.getlist('files')
+    files, problem = validate_attachments(files)
+    if problem:
+        return error(problem, 400)
+    if not files:
         return error('No file provided', 400)
 
     # Save as proof if the task is already completed (or the uploader is only the
     # assignee Principal, who must never overwrite the original brief), otherwise
     # as the brief attachment
     if task.status == 'COMPLETED' or _is_restricted_assignee(user, task):
-        task.proof_path = save_task_attachment(file, task.id)
+        _add_proof_files(task, files, user)
         db.session.commit()
-        return success({'proof_path': task.proof_path}, 'Proof uploaded')
+        return success({'proof_path': task.proof_path, 'proof_files': [f.to_dict() for f in task.proof_files]},
+                       'Proof uploaded')
     else:
-        task.attachment_path = save_task_attachment(file, task.id)
+        task.attachment_path = save_task_attachment(files[0], task.id)
         db.session.commit()
         return success({'attachment_path': task.attachment_path}, 'Attachment uploaded')
+
+
+@tasks_bp.route('/<int:task_id>/proof', methods=['POST'])
+@jwt_required()
+def upload_proof(task_id):
+    """Add one or more proof-of-completion files (field ``files``) to a task."""
+    user = _current_user()
+    if not user:
+        return error('User not found', 401)
+    task = Task.query.get_or_404(task_id)
+    if not _can_edit_task(user, task):
+        return error('Forbidden', 403)
+
+    files = request.files.getlist('files') + request.files.getlist('proof_files')
+    files, problem = validate_attachments(files)
+    if problem:
+        return error(problem, 400)
+    if not files:
+        return error('No files provided', 400)
+
+    stored = _add_proof_files(task, files, user)
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        for path in stored:
+            delete_file(path)
+        raise
+    return success(task.to_dict(include_history=True), f'{len(files)} proof file(s) uploaded', 201)
+
+
+@tasks_bp.route('/<int:task_id>/proof/<int:file_id>', methods=['DELETE'])
+@jwt_required()
+def delete_proof_file(task_id, file_id):
+    user = _current_user()
+    if not user:
+        return error('User not found', 401)
+    task = Task.query.get_or_404(task_id)
+    if not _can_edit_task(user, task):
+        return error('Forbidden', 403)
+    if task.status == 'COMPLETED' and not _is_assigner(user, task):
+        return error('Proof of a completed task can only be changed by the assigner', 403)
+
+    proof = TaskProofFile.query.filter_by(id=file_id, task_id=task.id).first_or_404()
+    if task.status == 'COMPLETED' and len(task.proof_files) <= 1 and not task.attachment_path:
+        return error('A completed task must keep at least one proof file', 400)
+
+    path = proof.file_path
+    task.proof_files.remove(proof)
+    db.session.flush()
+    remaining = [f for f in task.proof_files if f.id != proof.id]
+    task.proof_path = remaining[-1].file_path if remaining else None
+    db.session.commit()
+    delete_file(path)
+    return success(task.to_dict(include_history=True), 'Proof file removed')

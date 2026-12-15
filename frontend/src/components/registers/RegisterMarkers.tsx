@@ -4,8 +4,8 @@ import type { RegisterDotColor } from '../../types/register.types';
 /**
  * Marker colours for register checks. ONE meaning per colour, shared by the
  * Register Calendar, the Calendar popup and the Performance panel:
- *   green  = On Time Checked          yellow = Checked After Due Date
- *   red    = Rejected                 hollow red ring = Not Checked (period ended unchecked)
+ *   green  = Completed on time or within the 2-day grace period
+ *   red    = Overdue (past the grace period) or Rejected
  *   gray   = Open / Future
  */
 export const MARKER_CLASS: Record<RegisterDotColor, string> = {
@@ -17,10 +17,8 @@ export const MARKER_CLASS: Record<RegisterDotColor, string> = {
 };
 
 export const MARKER_LEGEND: { color: RegisterDotColor; label: string }[] = [
-  { color: 'green', label: REGISTER_LABELS.onTimeChecked },
-  { color: 'yellow', label: REGISTER_LABELS.checkedAfterDueDate },
-  { color: 'missed', label: REGISTER_LABELS.notChecked },
-  { color: 'red', label: 'Rejected' },
+  { color: 'green', label: 'Completed (on time or within 2-day grace)' },
+  { color: 'red', label: 'Overdue / Rejected' },
   { color: 'gray', label: 'Open / Future' },
 ];
 

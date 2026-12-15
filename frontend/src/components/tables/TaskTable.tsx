@@ -5,6 +5,7 @@ import Modal from '../common/Modal';
 import ResponsiveTable from '../common/ResponsiveTable';
 import { useIsMobile } from '../../hooks/useMediaQuery';
 import { toTitleCase } from '../../utils/formatUtils';
+import MultiFileUploader from '../common/MultiFileUploader';
 import {
   ASSIGNEE_STATUS_HINT,
   getAllowedStatuses,
@@ -20,7 +21,7 @@ interface TaskTableProps {
   onEdit?: (task: Task) => void;
   onDelete?: (taskId: number) => void;
   /** Allow status change inline (for department/all-user view) */
-  onStatusChange?: (taskId: number, newStatus: TaskStatus, proofFile?: File) => Promise<void>;
+  onStatusChange?: (taskId: number, newStatus: TaskStatus, proofFiles?: File[]) => Promise<void>;
   /** Id of the logged-in user - status options depend on their relationship to each task */
   currentUserId?: number | null;
   /** Needed so a Principal gets Chairman-level status rights (and assignee-only on their own tasks). */
@@ -73,27 +74,27 @@ function StatusChangeModal({
 }: {
   task: Task;
   onClose: () => void;
-  onConfirm: (newStatus: TaskStatus, proof?: File) => Promise<void>;
+  onConfirm: (newStatus: TaskStatus, proof?: File[]) => Promise<void>;
   availableStatuses: TaskStatus[];
   showAssigneeHint: boolean;
 }) {
   const [newStatus, setNewStatus] = useState<TaskStatus>(
     availableStatuses.includes(task.status) ? task.status : availableStatuses[0]
   );
-  const [proof, setProof] = useState<File | undefined>();
+  const [proof, setProof] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
   const needsProof = newStatus === 'COMPLETED';
 
   const handleConfirm = async () => {
-    if (needsProof && !proof) {
+    if (needsProof && proof.length === 0) {
       setErr('Please upload task proof before marking as Completed.');
       return;
     }
     setSaving(true);
     try {
-      await onConfirm(newStatus, proof);
+      await onConfirm(newStatus, proof.length ? proof : undefined);
       onClose();
     } catch (e) {
       setErr(getStatusErrorMessage(e, 'Failed to update status. Please try again.'));
@@ -145,18 +146,12 @@ function StatusChangeModal({
       )}
 
       {needsProof && (
-        <label className="mt-3 flex flex-col gap-1.5">
-          <span className="text-[12px] font-medium text-[#36506C]">
-            Task Proof <span className="text-[#C13F3A]">*</span>
-            <span className="ml-1 font-normal text-[#8A99B0]">(required for Completed)</span>
-          </span>
-          <input
-            type="file"
-            accept=".pdf,.jpg,.jpeg,.png,.docx"
-            className="min-h-[38px] w-full min-w-0 rounded-[10px] border-[0.5px] border-dashed border-[#C9D6E5] bg-[#F8F9FC] px-3 py-2 text-sm text-[#36506C] file:mr-3 file:rounded-full file:border-0 file:bg-white file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#185FA5]"
-            onChange={(e) => { setProof(e.target.files?.[0]); setErr(null); }}
+        <div className="mt-3">
+          <MultiFileUploader
+            label="Task Proof" required files={proof}
+            onChange={(f) => { setProof(f); setErr(null); }}
           />
-        </label>
+        </div>
       )}
 
       {err && <p className="mt-2 text-xs text-[#C13F3A]">{err}</p>}
@@ -245,7 +240,15 @@ function TaskTable({
   const statusBadges = (task: Task) => (
     <div className="flex flex-wrap items-center gap-2">
       <Badge variant={statusVariant[task.status]}>{formatLabel(task.status)}</Badge>
-      {task.status === 'COMPLETED' && !task.proof_path && (
+      {task.status === 'COMPLETED' && task.status_color === 'red' && (
+        <span
+          className="inline-flex items-center rounded-full bg-[#FFF1F1] px-2 py-0.5 text-[10px] font-semibold text-[#C13F3A]"
+          title="Completed after the due date and the 2-day grace period"
+        >
+          Overdue
+        </span>
+      )}
+      {task.status === 'COMPLETED' && !task.proof_path && !(task.proof_files?.length) && (
         <span
           className="inline-flex items-center rounded-full bg-[#FFF1F1] px-2 py-0.5 text-[10px] font-semibold text-[#C13F3A]"
           title="No proof uploaded for this completed task"

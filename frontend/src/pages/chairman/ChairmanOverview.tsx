@@ -83,9 +83,9 @@ function ChairmanOverview() {
   const queryClient = useQueryClient();
   const currentUser = useAppSelector((state) => state.auth.user);
 
-  const handleStatusChange = async (taskId: number, newStatus: TaskStatus, proofFile?: File) => {
+  const handleStatusChange = async (taskId: number, newStatus: TaskStatus, proofFiles?: File[]) => {
     try {
-      await taskService.updateTaskStatus(taskId, newStatus, proofFile);
+      await taskService.updateTaskStatus(taskId, newStatus, proofFiles);
     } catch (e) {
       toast.error(getStatusErrorMessage(e));
       throw e;

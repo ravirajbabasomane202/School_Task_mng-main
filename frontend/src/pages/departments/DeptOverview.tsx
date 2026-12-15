@@ -14,6 +14,7 @@ import type { RootState } from '../../store';
 import PageContainer from '../../components/common/PageContainer';
 import DashboardIntro from '../../components/dashboard/DashboardIntro';
 import UpcomingAcademicEvents from '../../components/academicCalendar/UpcomingAcademicEvents';
+import MultiFileUploader from '../../components/common/MultiFileUploader';
 interface DeptDashboardData {
   myTasks: {
     total: number;
@@ -40,7 +41,7 @@ interface UpdateStatusModalProps {
   isSubmitting: boolean;
   onClose: () => void;
   task: Task | null;
-  onUpdate: (taskId: number, status: TaskStatus, comment: string, proofFile?: File) => void;
+  onUpdate: (taskId: number, status: TaskStatus, comment: string, proofFiles?: File[]) => void;
 }
 
 const UpdateStatusModal: React.FC<UpdateStatusModalProps> = ({
@@ -52,23 +53,23 @@ const UpdateStatusModal: React.FC<UpdateStatusModalProps> = ({
 }) => {
   const [status, setStatus] = useState<TaskStatus>('PENDING');
   const [comment, setComment] = useState('');
-  const [proofFile, setProofFile] = useState<File | undefined>();
+  const [proofFiles, setProofFiles] = useState<File[]>([]);
   const [proofErr, setProofErr] = useState('');
 
   useEffect(() => {
-    if (!task) { setStatus('PENDING'); setComment(''); setProofFile(undefined); setProofErr(''); return; }
+    if (!task) { setStatus('PENDING'); setComment(''); setProofFiles([]); setProofErr(''); return; }
     setStatus(task.status);
     setComment('');
-    setProofFile(undefined);
+    setProofFiles([]);
     setProofErr('');
   }, [task]);
 
   const handleSubmit = () => {
-    if (status === 'COMPLETED' && !proofFile) {
+    if (status === 'COMPLETED' && proofFiles.length === 0) {
       setProofErr('Please upload task proof to mark as Completed.');
       return;
     }
-    if (task) { onUpdate(task.id, status, comment, proofFile); }
+    if (task) { onUpdate(task.id, status, comment, proofFiles.length ? proofFiles : undefined); }
   };
 
   return (
@@ -96,16 +97,10 @@ const UpdateStatusModal: React.FC<UpdateStatusModalProps> = ({
           </select>
         </div>
         {status === 'COMPLETED' && (
-          <div>
-            <label className="block text-sm font-medium text-gray-700">
-              Task Proof <span className="text-red-500">*</span>
-              <span className="ml-1 font-normal text-gray-400">(required for Completed)</span>
-            </label>
-            <input type="file" accept=".pdf,.jpg,.jpeg,.png,.docx"
-              className="mt-1 block w-full text-sm text-gray-600 file:mr-3 file:rounded-full file:border-0 file:bg-blue-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-blue-700"
-              onChange={(e) => { setProofFile(e.target.files?.[0]); setProofErr(''); }} />
-            {proofErr && <p className="mt-1 text-xs text-red-600">{proofErr}</p>}
-          </div>
+          <MultiFileUploader
+            label="Task Proof" required files={proofFiles} error={proofErr || null}
+            onChange={(f) => { setProofFiles(f); setProofErr(''); }}
+          />
         )}
         <div>
           <label className="block text-sm font-medium text-gray-700">Comment</label>
@@ -151,13 +146,13 @@ const DeptOverview: React.FC = () => {
       taskId,
       status,
       comment,
-      proofFile
+      proofFiles
     }: {
       taskId: number;
       status: TaskStatus;
       comment: string;
-      proofFile?: File;
-    }) => updateTask(taskId, { status, comment }, proofFile),
+      proofFiles?: File[];
+    }) => updateTask(taskId, { status, comment }, proofFiles),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['dept-dashboard', user?.department_id] });
       await queryClient.invalidateQueries({ queryKey: ['my-tasks'] });
@@ -170,8 +165,8 @@ const DeptOverview: React.FC = () => {
     }
   });
 
-  const handleUpdateStatus = (taskId: number, status: TaskStatus, comment: string, proofFile?: File) => {
-    updateStatusMutation.mutate({ taskId, status, comment, proofFile });
+  const handleUpdateStatus = (taskId: number, status: TaskStatus, comment: string, proofFiles?: File[]) => {
+    updateStatusMutation.mutate({ taskId, status, comment, proofFiles });
   };
 
   const getAnnouncementBorderColor = (sentTo: string) => {

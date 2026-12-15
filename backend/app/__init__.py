@@ -26,8 +26,9 @@ def _resolve_upload_owner(normalized_filename):
     Returns a (kind, record) tuple, or None if the filename can't be mapped
     to any authorized record.
     """
-    from app.models.task import Task
+    from app.models.task import Task, TaskProofFile
     from app.models.recruitment import RecruitmentApplication
+    from app.models.budget_request import BudgetRequestAttachment
 
     full_rel_path = f'uploads/{normalized_filename}'
 
@@ -36,6 +37,16 @@ def _resolve_upload_owner(normalized_filename):
     ).first()
     if task is not None:
         return ('task', task)
+
+    # Proof-of-completion files (a task can have many) belong to their task.
+    proof = TaskProofFile.query.filter_by(file_path=full_rel_path).first()
+    if proof is not None:
+        return ('task', proof.task)
+
+    # Budget request quotations / supporting documents belong to their request.
+    quotation = BudgetRequestAttachment.query.filter_by(file_path=full_rel_path).first()
+    if quotation is not None:
+        return ('budget_request', quotation.budget_request)
 
     # Resume paths are stored as a bare (already-unique) filename rather than
     # a full relative path, so match on the basename.
@@ -55,6 +66,11 @@ def _user_can_view_upload(user, kind, record):
         if task.assigned_to == user.id:
             return True
         return bool(user.department_id and task.department_id == user.department_id)
+
+    if kind == 'budget_request':
+        # Same audience as the request itself (see routes/budget_requests._can_view).
+        from app.routes.budget_requests import _can_view as _can_view_budget_request
+        return _can_view_budget_request(user, record)
 
     if kind == 'resume':
         application = record
@@ -132,6 +148,7 @@ def create_app(config_name=None):
     # Ensure upload folder exists
     os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
     os.makedirs(os.path.join(app.config['UPLOAD_FOLDER'], 'tasks'), exist_ok=True)
+    os.makedirs(os.path.join(app.config['UPLOAD_FOLDER'], 'budget_requests'), exist_ok=True)
     os.makedirs(os.path.join(app.config['UPLOAD_FOLDER'], 'reports'), exist_ok=True)
     os.makedirs(os.path.join(app.config['UPLOAD_FOLDER'], 'resumes'), exist_ok=True)
     os.makedirs(os.path.join(app.config['UPLOAD_FOLDER'], 'documents'), exist_ok=True)
@@ -220,6 +237,7 @@ def create_app(config_name=None):
     from app.routes.recruitment import recruitment_bp
     from app.routes.assets import assets_bp
     from app.routes.purchase_orders import po_bp
+    from app.routes.budget_requests import budget_requests_bp
     from app.routes.escalations import escalations_bp
     from app.routes.registers import registers_bp
     from app.routes.important_documents import important_documents_bp
@@ -244,6 +262,7 @@ def create_app(config_name=None):
     app.register_blueprint(recruitment_bp, url_prefix='/api/recruitment')
     app.register_blueprint(assets_bp, url_prefix='/api/assets')
     app.register_blueprint(po_bp, url_prefix='/api/purchase-orders')
+    app.register_blueprint(budget_requests_bp, url_prefix='/api/budget-requests')
     app.register_blueprint(escalations_bp, url_prefix='/api/escalations')
     app.register_blueprint(registers_bp, url_prefix='/api/registers')
     app.register_blueprint(important_documents_bp, url_prefix='/api/documents')
@@ -335,7 +354,22 @@ def create_app(config_name=None):
         if not _user_can_view_upload(user, kind, record):
             return jsonify({'success': False, 'message': 'Forbidden', 'data': None}), 403
 
-        return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
+        response = send_from_directory(app.config['UPLOAD_FOLDER'], filename)
+        # Uploaded files are user content: never let a browser sniff a different
+        # type (an uploaded SVG/HTML must not run as a page of this origin).
+        response.headers['X-Content-Type-Options'] = 'nosniff'
+        response.headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; img-src data:"
+        return response
+
+    @app.errorhandler(413)
+    def request_too_large(_err):
+        limit_mb = app.config['MAX_CONTENT_LENGTH'] // (1024 * 1024)
+        return jsonify({
+            'success': False,
+            'message': f'The upload is too large. The total size of one request is limited to {limit_mb} MB '
+                       '(and each file to 10 MB).',
+            'data': None,
+        }), 413
 
     # Register SocketIO events
     from app.sockets import events  # noqa: F401

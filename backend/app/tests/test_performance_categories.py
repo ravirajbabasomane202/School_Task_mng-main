@@ -67,7 +67,9 @@ def test_register_category_rules():
     tz = school_tz()  # check times are compared as SCHOOL calendar days, not UTC
     due = date(2026, 1, 10)
     assert cat('COMPLETED', due, datetime(2026, 1, 10, 23, 0, tzinfo=tz)) == 'ON_TIME'
-    assert cat('COMPLETED', due, datetime(2026, 1, 11, 1, 0, tzinfo=tz)) == 'LATE'
+    assert cat('COMPLETED', due, datetime(2026, 1, 11, 1, 0, tzinfo=tz)) == 'ON_TIME'   # 2-day grace period
+    assert cat('COMPLETED', due, datetime(2026, 1, 12, 23, 0, tzinfo=tz)) == 'ON_TIME'  # last grace day
+    assert cat('COMPLETED', due, datetime(2026, 1, 13, 1, 0, tzinfo=tz)) == 'LATE'
     assert cat('COMPLETED', None, datetime(2026, 1, 11)) == 'ON_TIME'   # no due date
     assert cat('COMPLETED', due, None) == 'ON_TIME'                     # no completion time
     assert cat('PENDING', due, None) == 'PENDING'                       # missed
@@ -89,8 +91,8 @@ def test_staff_rows_categories_sum_to_totals(app):
     today = school_today()
     at = lambda d, hh=10: datetime(d.year, d.month, d.day, hh, 0, tzinfo=school_tz())
     _check(app, reg, today - timedelta(days=1), 'OK', at(today - timedelta(days=1)))            # on time (due day)
-    _check(app, reg, today - timedelta(days=2), 'OK', at(today - timedelta(days=1)))            # late (next day)
-    _check(app, reg, today - timedelta(days=3), 'REJECTED', at(today - timedelta(days=3)))      # pending
+    _check(app, reg, today - timedelta(days=3), 'OK', at(today))                                # late (3 days after its due date, past grace)
+    _check(app, reg, today - timedelta(days=4), 'REJECTED', at(today - timedelta(days=4)))      # pending
 
     with app.app_context():
         row = next(r for r in _staff_performance_rows() if r['userId'] == uid)

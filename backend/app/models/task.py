@@ -1,5 +1,9 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from app.extensions import db
+from app.utils.file_utils import attachment_to_dict
+from app.utils.completion import (
+    GRACE_PERIOD_DAYS, task_grace_deadline, task_is_overdue, task_status_color,
+)
 
 
 class Task(db.Model):
@@ -28,6 +32,12 @@ class Task(db.Model):
     department = db.relationship('Department', back_populates='tasks')
     history = db.relationship('TaskHistory', back_populates='task', cascade='all, delete-orphan', order_by='TaskHistory.updated_at.desc()')
     notifications = db.relationship('Notification', back_populates='task', lazy='dynamic')
+    # Proof of completion: any number of files. `proof_path` (above) is kept as the
+    # most recent proof file for older code / data and is always one of these.
+    proof_files = db.relationship(
+        'TaskProofFile', back_populates='task',
+        cascade='all, delete-orphan', order_by='TaskProofFile.id',
+    )
 
     def to_dict(self, include_history=False):
         data = {
@@ -44,8 +54,15 @@ class Task(db.Model):
             'cadence': self.cadence,
             'start_date': self.start_date.isoformat() if self.start_date else None,
             'due_date': self.due_date.isoformat() if self.due_date else None,
+            # Original due date + grace period. Informational only: due_date above is
+            # never moved by the grace period.
+            'grace_deadline': task_grace_deadline(self).isoformat() if self.due_date else None,
+            'grace_period_days': GRACE_PERIOD_DAYS,
+            'is_overdue': task_is_overdue(self),
+            'status_color': task_status_color(self),
             'attachment_path': self.attachment_path,
             'proof_path': self.proof_path,
+            'proof_files': [f.to_dict() for f in self.proof_files],
             'completed_at': self.completed_at.isoformat() if self.completed_at else None,
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'updated_at': self.updated_at.isoformat() if self.updated_at else None,
@@ -60,11 +77,14 @@ class Task(db.Model):
             data['history'] = [h.to_dict() for h in self.history]
         return data
 
-    AUTO_DELAY_COMMENT = 'Auto-marked delayed: due date passed'
+    AUTO_DELAY_COMMENT = 'Auto-marked delayed: due date and 2-day grace period passed'
 
     @classmethod
     def mark_overdue_delayed(cls):
         """Move overdue PENDING / IN_PROGRESS tasks to DELAYED (system status change).
+
+        "Overdue" means past the due date AND the 2-day grace period: a task is
+        still completable on time until then, so it is not marked delayed earlier.
 
         For every task changed this writes a TaskHistory row (updated_by = assigned_by),
         and notifies the assignee and the assigner. Returns the number of tasks changed.
@@ -75,7 +95,7 @@ class Task(db.Model):
         now = datetime.now(timezone.utc)
         overdue_tasks = cls.query.filter(
             cls.due_date != None,
-            cls.due_date < now,
+            cls.due_date < now - timedelta(days=GRACE_PERIOD_DAYS),
             cls.status.in_(['PENDING', 'IN_PROGRESS'])
         ).all()
 
@@ -101,7 +121,7 @@ class Task(db.Model):
                 notif = Notification(
                     user_id=user_id,
                     type='TASK_DELAYED',
-                    message=f'Task "{task.title}" is overdue and has been marked as Delayed.',
+                    message=f'Task "{task.title}" is overdue (past the 2-day grace period) and has been marked as Delayed.',
                     task_id=task.id,
                 )
                 db.session.add(notif)
@@ -112,6 +132,25 @@ class Task(db.Model):
         for notif in notifications:
             emit_notification(notif.user_id, notif.to_dict())
         return len(overdue_tasks)
+
+
+class TaskProofFile(db.Model):
+    """One file of a task's proof of completion (a task can have many)."""
+    __tablename__ = 'task_proof_files'
+
+    id = db.Column(db.Integer, primary_key=True)
+    task_id = db.Column(db.Integer, db.ForeignKey('tasks.id', ondelete='CASCADE'), nullable=False, index=True)
+    file_path = db.Column(db.String(500), nullable=False, unique=True)
+    original_filename = db.Column(db.String(255), nullable=False)
+    mime_type = db.Column(db.String(150), nullable=True)
+    file_size = db.Column(db.Integer, nullable=False, default=0)
+    uploaded_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
+    uploaded_at = db.Column(db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+    task = db.relationship('Task', back_populates='proof_files')
+
+    def to_dict(self):
+        return attachment_to_dict(self)
 
 
 class TaskHistory(db.Model):
